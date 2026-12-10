@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060914">
+<title>Sincrotron X – Acelerador de partículas 3D</title>
+<style>
+:root{
+  --bg:#060914; --panel:rgba(11,17,34,.88); --line:rgba(140,180,255,.16);
+  --tx:#e3ecff; --mut:#8195bd; --ice:#5fd0ff; --amb:#ffb454; --ok:#62f0a8; --warn:#ffd25a; --bad:#ff5a74;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;color:var(--tx);
+  font:14px/1.4 ui-rounded,"Avenir Next","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(120% 90% at 50% 38%,#0f1a33 0%,#070b18 55%,#04060d 100%)}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+b{font-weight:650}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- cabeçalho ---------- */
+#top{position:fixed;left:0;right:0;top:0;z-index:5;padding:calc(var(--safe-t) + 8px) 12px 0;
+  display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#top>*{pointer-events:auto}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hl{display:flex;align-items:center;gap:10px;min-width:0}
+.brand{font-weight:750;font-size:17px;letter-spacing:.01em;color:#f2f7ff;white-space:nowrap}
+.brand i{font-style:normal;color:var(--ice)}
+.badge{font-size:12px;font-weight:650;padding:4px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.s-off{color:var(--mut)} .s-inj{color:var(--warn)} .s-ramp{color:#ff9d4c} .s-flat{color:var(--ok)}
+.s-coll{color:var(--ice);animation:pls 1.3s ease-in-out infinite}
+.s-dump,.s-quench{color:var(--bad);animation:pls .7s ease-in-out infinite}
+@keyframes pls{50%{opacity:.55}}
+.ic{display:flex;gap:6px}
+.icb{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:rgba(12,18,36,.7);
+  font-size:15px;line-height:1;color:var(--mut);display:grid;place-items:center}
+.icb.on{color:var(--ice);border-color:rgba(95,208,255,.5)}
+.read{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.big{font-size:38px;font-weight:700;line-height:1;letter-spacing:-.02em;color:#fff;text-shadow:0 0 22px rgba(95,208,255,.35)}
+.unit{font-size:16px;font-weight:600;color:var(--ice);margin-left:6px}
+.sub{font-size:12px;color:var(--mut);margin-top:3px}
+.mini{display:grid;gap:2px;text-align:right;font-size:12px;color:var(--mut)}
+.mini b{color:var(--tx)}
+.seg{display:flex;background:rgba(12,18,36,.72);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;padding:7px 8px;border-radius:9px;color:var(--mut);font-size:13px;white-space:nowrap}
+.seg button.on{background:rgba(95,208,255,.16);color:#e9f8ff;box-shadow:inset 0 0 0 1px rgba(95,208,255,.45)}
+.seg button:disabled{opacity:.4}
+#alert{position:fixed;left:50%;top:calc(var(--safe-t) + 150px);transform:translate(-50%,-6px);z-index:7;max-width:92vw;
+  padding:9px 14px;border-radius:12px;background:rgba(40,12,22,.92);border:1px solid var(--bad);color:#ffd9df;
+  font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center}
+#alert.on{opacity:1;transform:translate(-50%,0)}
+#alert.info{background:rgba(10,24,44,.92);border-color:var(--ice);color:#dff4ff}
+#alert.good{background:rgba(8,36,26,.92);border-color:var(--ok);color:#d8ffea}
+
+/* ---------- painel ---------- */
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);
+  border-radius:20px 20px 0 0;max-height:46vh;display:flex;flex-direction:column;padding-bottom:var(--safe-b)}
+#handle{border:0;background:transparent;height:20px;display:grid;place-items:center;flex:none}
+#handle span{width:42px;height:4px;border-radius:4px;background:rgba(160,190,255,.35)}
+#tabs{display:flex;gap:2px;padding:0 10px;overflow-x:auto;flex:none;scrollbar-width:none;border-bottom:1px solid var(--line)}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{border:0;background:transparent;padding:8px 12px;color:var(--mut);font-weight:600;font-size:13px;white-space:nowrap;border-bottom:2px solid transparent}
+#tabs button.on{color:#fff;border-bottom-color:var(--ice)}
+.pages{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 16px}
+.page{display:none} .page.on{display:block}
+#panel.min .pages{display:none}
+@media(min-width:900px){
+  #panel{left:auto;right:12px;top:12px;bottom:12px;width:372px;max-height:none;border-radius:18px;border:1px solid var(--line)}
+  #panel.min{bottom:auto}
+  #top{right:396px}
+}
+.grp{margin-bottom:14px}
+.grp>label,.sl>label{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;margin-bottom:6px}
+.sl>label b{color:var(--tx)}
+.sl{margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.btn{border:1px solid var(--line);background:rgba(20,32,62,.8);border-radius:12px;padding:11px 10px;font-weight:650;font-size:14px}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.wide{width:100%;margin-bottom:12px}
+.btn.go{background:linear-gradient(180deg,rgba(95,208,255,.28),rgba(95,208,255,.12));border-color:rgba(95,208,255,.6);color:#eaf9ff}
+.btn.stop{border-color:rgba(255,90,116,.5);color:#ffc7d0;background:rgba(60,14,26,.7)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:rgba(130,170,255,.22)}
+input[type=range]::-moz-range-track{height:5px;border-radius:5px;background:rgba(130,170,255,.22)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8.5px;border-radius:50%;background:#dff5ff;border:3px solid var(--ice);box-shadow:0 0 12px rgba(95,208,255,.6)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#dff5ff;border:3px solid var(--ice)}
+input[type=range]:disabled{opacity:.4}
+.dl{display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-size:13px}
+.dl span{color:var(--mut)} .dl b{text-align:right}
+.dl .sep{grid-column:1/-1;height:1px;background:var(--line);margin:3px 0}
+#hist{width:100%;height:76px;border:1px solid var(--line);border-radius:10px;background:rgba(8,12,26,.6);margin-bottom:12px;display:block}
+.leg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:-6px 0 12px}
+.leg i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+#logList{list-style:none;margin:0;padding:0;font-size:13px}
+#logList li{padding:6px 0;border-bottom:1px solid rgba(140,180,255,.09);display:flex;gap:10px}
+#logList time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+#logList li.star{color:var(--warn)} #logList li.bad{color:#ff98a8} #logList li.good{color:var(--ok)}
+.help h4{margin:14px 0 4px;font-size:14px;color:#fff}
+.help p,.help li{color:#b8c7e8;font-size:13px;margin:0 0 6px}
+.help ul{padding-left:18px;margin:4px 0 8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.evbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:13px;color:#b8c7e8;min-height:64px}
+.evbox b{color:#fff}
+@media(prefers-reduced-motion:reduce){.s-coll,.s-dump,.s-quench{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <div class="hdr">
+    <div class="hl"><span class="brand">Sincrotron <i>X</i></span><span id="badge" class="badge s-off">Desligado</span></div>
+    <div class="ic">
+      <button id="bRot" class="icb on" title="Giro automático" aria-label="Giro automático">⟳</button>
+      <button id="bLab" class="icb on" title="Rótulos" aria-label="Rótulos">Aa</button>
+      <button id="bSnd" class="icb" title="Som" aria-label="Som">♪</button>
+    </div>
+  </div>
+  <div class="read">
+    <div><span id="eVal" class="big num">—</span><span id="eUnit" class="unit"></span><div id="eSub" class="sub">Nenhum feixe no anel</div></div>
+    <div class="mini num"><div>Colisão <b id="rS">—</b></div><div>Velocidade <b id="rV">—</b></div><div>Campo <b id="rB">—</b></div></div>
+  </div>
+  <div class="seg" id="cams">
+    <button data-c="geral" class="on">Visão geral</button>
+    <button data-c="seguir">Seguir feixe</button>
+    <button data-c="detector">Detector</button>
+  </div>
+</div>
+<div id="alert"></div>
+
+<div id="panel">
+  <button id="handle" aria-label="Recolher ou abrir o painel"><span></span></button>
+  <nav id="tabs">
+    <button data-t="ctrl" class="on">Controle</button>
+    <button data-t="data">Dados</button>
+    <button data-t="det">Detector</button>
+    <button data-t="log">Registro</button>
+    <button data-t="help">Guia</button>
+  </nav>
+  <div class="pages">
+
+    <section id="t-ctrl" class="page on">
+      <div class="grp"><label>Partículas do feixe</label>
+        <div class="seg" id="ptype">
+          <button data-p="p" class="on">Prótons</button><button data-p="e">Elétrons</button><button data-p="pb">Íons de chumbo</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <button class="btn" id="bInj">1. Injetar</button>
+        <button class="btn" id="bAcc">2. Acelerar</button>
+        <button class="btn" id="bCol">3. Colidir</button>
+        <button class="btn stop" id="bDump">Descarregar</button>
+      </div>
+      <button class="btn go wide" id="bAuto">Sequência automática</button>
+      <div class="sl"><label>Energia alvo por feixe <b id="vTgt" class="num"></b></label><input type="range" id="sTgt" min="5" max="100" value="100"></div>
+      <div class="sl"><label>Potência das cavidades RF <b id="vRf" class="num"></b></label><input type="range" id="sRf" min="30" max="100" value="70"></div>
+      <div class="sl"><label>Pacotes por feixe <b id="vN" class="num"></b></label><input type="range" id="sN" min="4" max="48" step="2" value="24"></div>
+      <div class="sl"><label>Partículas por pacote <b id="vInt" class="num"></b></label><input type="range" id="sInt" min="50" max="150" value="100"></div>
+      <div class="sl"><label>Focalização (quadrupolos) <b id="vFoc" class="num"></b></label><input type="range" id="sFoc" min="0" max="100" value="70"></div>
+      <div class="grp"><label>Tempo de coleta de dados</label>
+        <div class="seg" id="tmul"><button data-m="1" class="on">1×</button><button data-m="10">10×</button><button data-m="100">100×</button><button data-m="1000">1000×</button></div>
+      </div>
+      <div class="grp"><label>Qualidade gráfica</label>
+        <div class="seg" id="qual"><button data-q="0">Baixa</button><button data-q="1" class="on">Média</button><button data-q="2">Alta</button></div>
+      </div>
+      <div class="grp"><label>Radiação síncrotron (luz emitida nas curvas)</label>
+        <div class="seg" id="rays"><button data-r="1" class="on">Mostrar</button><button data-r="0">Ocultar</button></div>
+      </div>
+    </section>
+
+    <section id="t-data" class="page">
+      <canvas id="hist" width="640" height="152"></canvas>
+      <div class="leg"><span><i style="background:#5fd0ff"></i>Energia do feixe</span><span><i style="background:#ffb454"></i>Luminosidade</span></div>
+      <div class="dl num" id="dl"></div>
+    </section>
+
+    <section id="t-det" class="page">
+      <div class="grp"><label>Experimento em foco</label>
+        <div class="seg" id="detSel"><button data-d="0" class="on">ATLAS</button><button data-d="1">ALICE</button><button data-d="2">CMS</button><button data-d="3">LHCb</button></div>
+      </div>
+      <button class="btn go wide" id="bForce">Disparar um evento agora</button>
+      <div class="evbox" id="evBox">Quando dois pacotes se cruzam no centro de um detector, a colisão aparece aqui.</div>
+      <div class="help">
+        <h4>Como ler a imagem</h4>
+        <p><span class="sw" style="background:#ffd86b"></span>Trajetória de partícula carregada (curva por causa do ímã do detector)</p>
+        <p><span class="sw" style="background:#6bff9d"></span>Elétron ou pósitron</p>
+        <p><span class="sw" style="background:#ff6bd6"></span>Múon: atravessa tudo e chega à camada externa</p>
+        <p><span class="sw" style="background:#a8ffd0"></span>Fóton (sem carga, linha reta tracejada)</p>
+        <p><span class="sw" style="background:#ff4d6d"></span>Barra vermelha: energia depositada no calorímetro eletromagnético</p>
+        <p><span class="sw" style="background:#5aa0ff"></span>Barra azul: energia depositada no calorímetro de hádrons</p>
+        <p><span class="sw" style="background:#ff5fe0"></span>Linha tracejada rosa: energia faltante (neutrino escapou)</p>
+      </div>
+    </section>
+
+    <section id="t-log" class="page"><ul id="logList"></ul></section>
+
+    <section id="t-help" class="page help">
+      <h4>Como usar</h4>
+      <ul>
+        <li><b>Injetar</b>: a fonte cria as partículas, o Linac (reta dourada) dá o primeiro empurrão, o Booster (anel pequeno) acelera mais e dois feixes entram no anel grande, girando em sentidos opostos.</li>
+        <li><b>Acelerar</b>: as cavidades RF dão um chute elétrico a cada volta. Os ímãs precisam ficar mais fortes junto, senão o feixe sai da curva.</li>
+        <li><b>Colidir</b>: os feixes são apertados e cruzam nos quatro detectores. É aí que as colisões acontecem.</li>
+        <li><b>Descarregar</b>: o feixe é desviado para blocos absorvedores. Sempre faça isso antes de trocar de partícula.</li>
+        <li>Arraste para girar a câmera, pince ou use a roda do mouse para o zoom.</li>
+      </ul>
+      <h4>O que cada peça faz</h4>
+      <ul>
+        <li><span class="sw" style="background:#4a8cff"></span><b>Dipolos (azuis)</b>: ímãs que dobram o caminho das partículas para que sigam o círculo.</li>
+        <li><span class="sw" style="background:#ff6e5a"></span><b>Quadrupolos (vermelhos)</b>: funcionam como lentes e mantêm o feixe fino. Se a focalização sai da faixa boa (cerca de 55% a 85%), o feixe espalha e se perde.</li>
+        <li><span class="sw" style="background:#ffd25a"></span><b>Cavidades RF (douradas)</b>: campos elétricos que aceleram os pacotes e os mantêm agrupados.</li>
+        <li><span class="sw" style="background:#9aa6bd"></span><b>Colimadores (cinza)</b>: limpam as partículas que se afastam do centro do feixe.</li>
+        <li><span class="sw" style="background:#62f0a8"></span><b>Ímãs de injeção (verdes)</b>: encaixam os pacotes novos no anel.</li>
+        <li><span class="sw" style="background:#ff9d4c"></span><b>Ímãs de extração e blocos de dump (laranja)</b>: jogam o feixe fora com segurança.</li>
+        <li><b>Detectores</b>: câmeras gigantes em camadas. Rastreador, calorímetros e câmaras de múons registram o que sai de cada colisão.</li>
+      </ul>
+      <h4>O que pode dar errado</h4>
+      <ul>
+        <li><b>Perda de feixe</b>: com focalização ruim ou pacotes cheios demais, partículas batem na parede do tubo.</li>
+        <li><b>Quench</b>: se a perda é grande por muito tempo, o ímã supercondutor esquenta e perde a supercondutividade. O sistema descarrega o feixe sozinho.</li>
+        <li><b>Elétrons</b> perdem muita energia em luz síncrotron, por isso o teto deles é bem menor que o dos prótons.</li>
+      </ul>
+      <h4>Sobre as escalas</h4>
+      <p>A física dos números (energia, campo magnético, luminosidade, taxa de colisões) segue as ordens de grandeza de um anel de 27 km. O tamanho, a velocidade de giro e os eventos mostrados em 3D são simplificados para dar para ver. A luminosidade e as contagens usam a escala de tempo escolhida em "Tempo de coleta de dados".</p>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* =====================================================================
+   Utilidades
+   ===================================================================== */
+const TAU=Math.PI*2, PI=Math.PI, DEG=PI/180;
+const R=100;                  // raio do anel (unidades da cena)
+const RHO=2804;               // raio de curvatura real (m)
+const CIRC=26659, CLIGHT=299792458;
+const OMEGA0=TAU/3.2;         // uma volta em 3,2 s (câmera lenta)
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const wrap=a=>((a+PI)%TAU+TAU)%TAU-PI;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v);}
+const $=id=>document.getElementById(id);
+const nf=(x,d)=>{d=d===undefined?2:d;return x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});};
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const sup=n=>String(n).replace('-','⁻').replace(/\d/g,d=>SUP[+d]);
+function fSci(x){
+  if(!isFinite(x)||x<=0)return '0';
+  if(x<1e4)return nf(x,x<10?2:0);
+  const e=Math.floor(Math.log10(x));return nf(x/Math.pow(10,e),2)+'×10'+sup(e);
+}
+function fE(E){
+  if(E<1)return [nf(E*1000,1),'MeV'];
+  if(E<1000)return [nf(E,E<10?3:2),'GeV'];
+  return [nf(E/1000,3),'TeV'];
+}
+function beta(E,m){const g=E/m;return g<=1?0:Math.sqrt(1-1/(g*g));}
+function fBeta(E,m){
+  const g=E/m;if(g<1.0001)return '0';
+  const b=beta(E,m),d=1/(g*g*(1+b));
+  if(d>1e-3)return nf(b*100,2)+'% de c';
+  const n=Math.min(12,Math.floor(-Math.log10(d)));
+  return '0,'+'9'.repeat(n)+'… c';
+}
+
+/* =====================================================================
+   Tipos de feixe
+   ===================================================================== */
+const TYPES={
+  p :{nome:'prótons',  sim:'p–p',  m:0.938272,AZ:1,      Z:1, Emax:7000,kin:1.4,ks:2808/48,Np:1.15e11,en:3.75e-6,bi:11,bf:0.55,sig:8e-26},
+  e :{nome:'elétrons e pósitrons',sim:'e⁻e⁺',m:0.000511,AZ:1,Z:1,Emax:105,kin:0.1,ks:8/48,Np:4.2e11,en:1.15e-4,bi:3,bf:1,sig:3e-32},
+  pb:{nome:'íons de chumbo',sim:'Pb–Pb',m:0.9315,AZ:208/82,Z:82,Emax:2760,kin:0.7,ks:592/48,Np:7e7,en:1.5e-6,bi:11,bf:0.5,sig:7.8e-24}
+};
+const IPS=[
+  {name:'ATLAS',th:0,        sc:1.0, col:'126,232,255'},
+  {name:'ALICE',th:PI/2,     sc:0.85,col:'255,143,177'},
+  {name:'CMS',  th:PI,       sc:1.0, col:'255,209,102'},
+  {name:'LHCb', th:PI*1.5,   sc:0.7, col:'155,255,155'}
+];
+const DET=IPS.map(ip=>{const c=Math.cos(ip.th),s=Math.sin(ip.th);
+  return {name:ip.name,th:ip.th,sc:ip.sc,col:ip.col,cx:R*c,cz:R*s,rx:c,rz:s,tx:-s,tz:c};});
+
+/* =====================================================================
+   Estado
+   ===================================================================== */
+const S={
+  state:'off',t:0,type:'p',E:2.3,Th:0,N:24,rf:70,tgt:100,inten:1,focus:70,frac:1,auto:false,
+  bunches:[],coll:0,qAcc:0,quench:null,L:0,Lint:0,rate:0,mu:0,nColl:0,nZ:0,nW:0,nTop:0,nH:0,tmul:1,
+  labels:true,rays:true,rot:true,q:1,loss:0,mism:0,emul:1,events:[],flashes:[],photons:[],nextEv:[0,0,0,0],
+  injEnd:0,hist:[],histT:0,seen:{wz:false,top:false,h:false,h5:false},lastWarn:-99,lastEv:null
+};
+const TL=0.8,TB=1.3,TT=0.5;            // tempos: linac, booster, linha de transferência (s)
+const QP=[8,16,32];                     // partículas desenhadas por pacote
+function Einj(){const T=TYPES[S.type];return T.m+T.kin;}
+
+/* =====================================================================
+   Geometria da máquina
+   ===================================================================== */
+const SEP=1.6;
+const DUMP_TH=315*DEG;
+function bp(beam,th,o){
+  const s=beam?-1:1;
+  const r=R+s*SEP*Math.sin(2*th);
+  const d=wrap(th-Math.round(th/(PI/2))*(PI/2));
+  o[0]=r*Math.cos(th);o[1]=s*1.5*(1-S.coll)*Math.exp(-(d*d)/0.012);o[2]=r*Math.sin(th);
+  return o;
+}
+const U225=[Math.cos(225*DEG),Math.sin(225*DEG)];
+const BC=[U225[0]*(R+62),U225[1]*(R+62)], RB=14, PHI0=225*DEG;
+const BIN=[BC[0]+RB*Math.cos(PHI0),BC[1]+RB*Math.sin(PHI0)];
+const TDIR=[-Math.sin(PHI0),Math.cos(PHI0)];
+const LIN0=[BIN[0]-TDIR[0]*75,BIN[1]-TDIR[1]*75];
+const PHIEX=[60*DEG+2*TAU,30*DEG+2*TAU];
+const EXP=[[BC[0]+RB*Math.cos(60*DEG),BC[1]+RB*Math.sin(60*DEG)],[BC[0]+RB*Math.cos(30*DEG),BC[1]+RB*Math.sin(30*DEG)]];
+const ENT=[215*DEG,235*DEG].map((th,i)=>{const r=R+(i?-1:1)*SEP*Math.sin(2*th);return [r*Math.cos(th),r*Math.sin(th)];});
+
+const ITEMS=[];     // tubos: {k,x1,y1,z1,x2,y2,z2,w,sec}
+function tube(k,x1,y1,z1,x2,y2,z2,w,sec){ITEMS.push({k:k,x1:x1,y1:y1,z1:z1,x2:x2,y2:y2,z2:z2,w:w,sec:sec===undefined?-1:sec});}
+function arcT(k,a0,a1,w,sec){tube(k,R*Math.cos(a0),0,R*Math.sin(a0),R*Math.cos(a1),0,R*Math.sin(a1),w,sec);}
+const LABELS=[];
+(function build(){
+  const half=k=>(k%2===0?11:5)*DEG;
+  for(let k=0;k<8;k++){
+    const c=k*45*DEG,n=5,a0=c+half(k),a1=c+45*DEG-half(k+1),cell=(a1-a0)/n;
+    for(let i=0;i<n;i++){
+      const s=a0+i*cell;
+      arcT(1,s+cell*0.0,s+cell*0.1,2.8,k);
+      arcT(0,s+cell*0.15,s+cell*0.55,2.3,k);
+      arcT(0,s+cell*0.6,s+cell*0.98,2.3,k);
+    }
+    const h=half(k),seg=8;
+    for(let i=0;i<seg;i++)arcT(8,c-h+(2*h)*i/seg,c-h+(2*h)*(i+0.9)/seg,0.9,-1);
+  }
+  for(let ip=0;ip<4;ip++){
+    for(let sgn=-1;sgn<=1;sgn+=2)for(let i=0;i<3;i++){
+      const a=IPS[ip].th+sgn*(6.5+i*1.5)*DEG;
+      arcT(1,a-0.5*DEG,a+0.5*DEG,2.8,-1);
+    }
+  }
+  for(let i=0;i<8;i++){const a=45*DEG+(-3.5+i)*DEG;arcT(2,a,a+0.7*DEG,3.4,-1);}
+  for(let i=0;i<6;i++){const a=135*DEG+(-3.2+i*1.2)*DEG;arcT(3,a,a+0.35*DEG,4.4,-1);}
+  for(let i=0;i<4;i++){const a=225*DEG+(-2.4+i*1.4)*DEG;arcT(4,a,a+0.8*DEG,3.2,-1);}
+  arcT(4,225*DEG+3.6*DEG,225*DEG+4.1*DEG,2,-1);
+  for(let i=0;i<4;i++){const a=315*DEG+(-2.4+i*1.4)*DEG;arcT(5,a,a+0.8*DEG,3.2,-1);}
+  // linhas de extração + blocos de dump
+  [0,1].forEach(b=>{
+    const th=DUMP_TH,sg=b?-1:1,tx=-Math.sin(th)*sg,tz=Math.cos(th)*sg;
+    const r=R+(b?-1:1)*SEP*Math.sin(2*th),px=r*Math.cos(th),pz=r*Math.sin(th);
+    tube(10,px+tx*2,0,pz+tz*2,px+tx*26,0,pz+tz*26,1.2,-1);
+    tube(9,px+tx*26,0,pz+tz*26,px+tx*35,0,pz+tz*35,6.5,-1);
+  });
+  // linac
+  const nl=16;
+  for(let i=0;i<nl;i++){
+    const a=i/nl,b=(i+0.72)/nl;
+    tube(6,LIN0[0]+(BIN[0]-LIN0[0])*a,0,LIN0[1]+(BIN[1]-LIN0[1])*a,LIN0[0]+(BIN[0]-LIN0[0])*b,0,LIN0[1]+(BIN[1]-LIN0[1])*b,2.4,-1);
+  }
+  tube(11,LIN0[0]-TDIR[0]*9,0,LIN0[1]-TDIR[1]*9,LIN0[0],0,LIN0[1],6,-1);
+  // booster
+  for(let i=0;i<30;i++){
+    const a=i*12*DEG,b=a+8*DEG;
+    tube(i===4||i===19?2:7,BC[0]+RB*Math.cos(a),0,BC[1]+RB*Math.sin(a),BC[0]+RB*Math.cos(b),0,BC[1]+RB*Math.sin(b),2.4,-1);
+  }
+  // linhas de transferência
+  [0,1].forEach(b=>tube(10,EXP[b][0],0,EXP[b][1],ENT[b][0],0,ENT[b][1],1.3,-1));
+  // rótulos
+  IPS.forEach((ip,i)=>LABELS.push({x:DET[i].cx+DET[i].rx*13,y:6,z:DET[i].cz+DET[i].rz*13,t:ip.name,big:true}));
+  const at=(deg,t,rad)=>LABELS.push({x:(rad||R+9)*Math.cos(deg*DEG),y:4,z:(rad||R+9)*Math.sin(deg*DEG),t:t});
+  at(45,'Cavidades RF');at(135,'Colimação');at(225,'Injeção',R+16);at(315,'Extração');
+  LABELS.push({x:(LIN0[0]+BIN[0])/2,y:4,z:(LIN0[1]+BIN[1])/2,t:'Linac'});
+  LABELS.push({x:BC[0]+8,y:6,z:BC[1]-RB-4,t:'Booster'});
+  LABELS.push({x:LIN0[0]-TDIR[0]*9,y:7,z:LIN0[1]-TDIR[1]*9,t:'Fonte'});
+})();
+
+/* =====================================================================
+   Câmera e projeção
+   ===================================================================== */
+const cv=$('c'),ctx=cv.getContext('2d'),panel=$('panel');
+let W=0,H=0,DPR=1,VW=0,VH=0,CX=0,CY=0,FOC=500;
+const NEAR=1.5;
+const cam={yaw:0.8,pitch:0.62,dist:300,tx:0,ty:0,tz:0,mode:'geral',det:0,off:0,
+  dd:{geral:300,seguir:30,detector:34},goal:null};
+let ex=0,ey=0,ez=0,fx=0,fy=0,fz=0,rx=0,ry=0,rz=0,ux=0,uy=0,uz=0;
+let PX=0,PY=0,PZ=0,PS=0,lastInteract=-1e9;
+function camSetup(){
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  ex=cam.tx+cam.dist*cp*Math.sin(cam.yaw);ey=cam.ty+cam.dist*sp;ez=cam.tz+cam.dist*cp*Math.cos(cam.yaw);
+  fx=(cam.tx-ex)/cam.dist;fy=(cam.ty-ey)/cam.dist;fz=(cam.tz-ez)/cam.dist;
+  const l=Math.hypot(fz,fx)||1e-6;
+  rx=-fz/l;ry=0;rz=fx/l;
+  ux=ry*fz-rz*fy;uy=rz*fx-rx*fz;uz=rx*fy-ry*fx;
+}
+function P(x,y,z){
+  const dx=x-ex,dy=y-ey,dz=z-ez;
+  PZ=dx*fx+dy*fy+dz*fz;
+  if(PZ<NEAR)return false;
+  PS=FOC/PZ;
+  PX=CX+(dx*rx+dy*ry+dz*rz)*PS;
+  PY=CY-(dx*ux+dy*uy+dz*uz)*PS;
+  return true;
+}
+function layout(){
+  W=window.innerWidth;H=window.innerHeight;DPR=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.floor(W*DPR);cv.height=Math.floor(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);
+  const pr=panel.getBoundingClientRect(),topH=$('top').getBoundingClientRect().height;
+  if(W>=900){VW=Math.max(320,pr.left);VH=H;CX=VW/2;CY=H/2+24;FOC=Math.min(VW,VH-topH*0.5)*0.5/Math.tan(26*DEG);}
+  else{const bt=Math.min(H,pr.top);VW=W;VH=Math.max(220,bt);CX=W/2;CY=(topH+bt)/2;FOC=Math.min(VW,VH-topH*0.6)*0.5/Math.tan(26*DEG);}
+  if(W<900&&cam.dd.geral===300&&!layout.done){cam.dd.geral=260;}
+  layout.done=true;
+}
+function lerpAng(a,b,k){return a+wrap(b-a)*k;}
+function camUpdate(dt){
+  let tx=0,ty=0,tz=0,k=1-Math.exp(-dt*4);
+  if(cam.mode==='seguir'){
+    let b=null;for(const q of S.bunches){if(q.beam===0&&q.stage>=0){b=q;break;}}
+    if(b){tx=b.pos[0];ty=b.pos[1];tz=b.pos[2];
+      const th=b.stage===3?b.th:Math.atan2(b.pos[2],b.pos[0]);
+      const goalYaw=Math.atan2(Math.sin(th),-Math.cos(th))+cam.off;
+      cam.yaw=lerpAng(cam.yaw,goalYaw,1-Math.exp(-dt*5));
+      k=1-Math.exp(-dt*16);}
+  }else if(cam.mode==='detector'){const D=DET[cam.det];tx=D.cx;tz=D.cz;}
+  if(cam.goal){
+    cam.goal.t-=dt;const g=1-Math.exp(-dt*5);
+    if(cam.goal.yaw!==null)cam.yaw=lerpAng(cam.yaw,cam.goal.yaw,g);
+    if(cam.goal.pitch!==null)cam.pitch+=(cam.goal.pitch-cam.pitch)*g;
+    if(cam.goal.t<=0)cam.goal=null;
+  }
+  cam.tx+=(tx-cam.tx)*k;cam.ty+=(ty-cam.ty)*k;cam.tz+=(tz-cam.tz)*k;
+  cam.dist+=(cam.dd[cam.mode]-cam.dist)*(1-Math.exp(-dt*4));
+  if(cam.mode==='geral'&&S.rot&&performance.now()-lastInteract>2500)cam.yaw+=dt*0.06;
+}
+function setCam(mode){
+  cam.mode=mode;cam.off=0;
+  document.querySelectorAll('#cams button').forEach(b=>b.classList.toggle('on',b.dataset.c===mode));
+  if(mode==='seguir')cam.goal={yaw:null,pitch:0.28,t:1.2};
+  else if(mode==='detector'){const D=DET[cam.det];cam.goal={yaw:PI/2-D.th+0.7,pitch:0.4,t:1.4};}
+  else cam.goal={yaw:null,pitch:0.62,t:1.2};
+}
+function zoom(f){
+  const k=cam.mode,lim=k==='geral'?[90,900]:[8,160];
+  cam.dd[k]=clamp(cam.dd[k]*f,lim[0],lim[1]);
+}
+(function inputs(){
+  const ptrs=new Map();let lastPinch=0;
+  cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});lastInteract=performance.now();});
+  cv.addEventListener('pointermove',e=>{
+    const p=ptrs.get(e.pointerId);if(!p)return;
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;lastInteract=performance.now();
+    if(ptrs.size===1){
+      if(cam.mode==='seguir')cam.off-=dx*0.0075;else cam.yaw-=dx*0.0075;
+      cam.pitch=clamp(cam.pitch+dy*0.0075,-1.4,1.45);cam.goal=null;
+    }else if(ptrs.size===2){
+      const a=Array.from(ptrs.values()),d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      if(lastPinch)zoom(lastPinch/d);lastPinch=d;
+    }
+  });
+  const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)lastPinch=0;};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*0.0012));lastInteract=performance.now();},{passive:false});
+})();
+
+/* =====================================================================
+   Sprites e estrelas
+   ===================================================================== */
+function mkSprite(r,g,b){
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.16,'rgba('+r+','+g+','+b+',.85)');
+  gr.addColorStop(0.5,'rgba('+r+','+g+','+b+',.16)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');
+  x.fillStyle=gr;x.fillRect(0,0,64,64);return c;
+}
+const SPR={b:mkSprite(70,200,255),o:mkSprite(255,170,60),w:mkSprite(255,240,215),g:mkSprite(120,255,170)};
+const STARS=[];for(let i=0;i<110;i++)STARS.push([Math.random(),Math.random(),Math.random()*1.2+0.3,Math.random()*0.5+0.15]);
+
+/* =====================================================================
+   Pacotes (bunches)
+   ===================================================================== */
+function mkBunch(beam,slot,launch){
+  const n=32,off=new Float32Array(n*3);
+  for(let i=0;i<n;i++){off[3*i]=gauss()*1.3;off[3*i+1]=gauss();off[3*i+2]=gauss();}
+  return {beam:beam,slot:slot,launch:launch,stage:-1,u:0,th:0,alive:true,dump:false,prevDump:null,
+    pos:[0,0,0],tx:1,tz:0,rx:0,rz:1,prevD:[null,null,null,null],off:off};
+}
+function bunchPos(b){
+  const o=b.pos;
+  if(b.stage===0){
+    const u=clamp(b.u/TL,0,1);
+    o[0]=LIN0[0]+(BIN[0]-LIN0[0])*u;o[1]=0;o[2]=LIN0[1]+(BIN[1]-LIN0[1])*u;
+    b.tx=TDIR[0];b.tz=TDIR[1];b.rx=-TDIR[1];b.rz=TDIR[0];
+  }else if(b.stage===1){
+    const u=clamp(b.u/TB,0,1),phi=PHI0+(PHIEX[b.beam]-PHI0)*u;
+    o[0]=BC[0]+RB*Math.cos(phi);o[1]=0;o[2]=BC[1]+RB*Math.sin(phi);
+    b.tx=-Math.sin(phi);b.tz=Math.cos(phi);b.rx=Math.cos(phi);b.rz=Math.sin(phi);
+  }else if(b.stage===2){
+    const u=clamp(b.u/TT,0,1),a=EXP[b.beam],c=ENT[b.beam];
+    o[0]=a[0]+(c[0]-a[0])*u;o[1]=0;o[2]=a[1]+(c[1]-a[1])*u;
+    const dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz);
+    b.tx=dx/l;b.tz=dz/l;b.rx=-b.tz;b.rz=b.tx;
+  }else if(b.stage===3){
+    bp(b.beam,b.th,o);
+    const sg=b.beam?-1:1,c=Math.cos(b.th),s=Math.sin(b.th);
+    b.tx=-s*sg;b.tz=c*sg;b.rx=c;b.rz=s;
+  }else if(b.stage===4){
+    const th=DUMP_TH,sg=b.beam?-1:1;
+    bp(b.beam,th,o);
+    const tx=-Math.sin(th)*sg,tz=Math.cos(th)*sg,d=clamp(b.u/0.8,0,1)*30;
+    o[0]+=tx*d;o[2]+=tz*d;o[1]=0;
+    b.tx=tx;b.tz=tz;b.rx=Math.cos(th);b.rz=Math.sin(th);
+  }
+}
+
+/* =====================================================================
+   Log e alertas
+   ===================================================================== */
+const logArr=[];
+function stamp(){const s=Math.floor(S.t);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function log(msg,cls){
+  logArr.unshift({t:stamp(),m:msg,c:cls||''});if(logArr.length>80)logArr.pop();
+  const ul=$('logList');if(!ul)return;
+  const li=document.createElement('li');if(cls)li.className=cls;
+  li.innerHTML='<time>'+stamp()+'</time><span>'+msg+'</span>';
+  ul.insertBefore(li,ul.firstChild);while(ul.children.length>80)ul.removeChild(ul.lastChild);
+}
+let alertTimer=0;
+function alertMsg(msg,cls){
+  const a=$('alert');a.textContent=msg;a.className='on '+(cls||'');
+  clearTimeout(alertTimer);alertTimer=setTimeout(()=>{a.className='';},3800);
+}
+
+/* =====================================================================
+   Controle da máquina
+   ===================================================================== */
+function startInject(){
+  if(S.state!=='off')return;
+  const T=TYPES[S.type];
+  S.E=Einj();S.frac=1;S.qAcc=0;S.coll=0;S.quench=null;S.bunches=[];S.state='inj';
+  const w=OMEGA0*beta(S.E,T.m),per=TAU/w,dts=per/S.N,travel=TL+TB+TT;
+  function sched(beam,tb){
+    const Thb=S.Th+w*(tb-S.t),thin=beam?235*DEG:215*DEG,target=beam?-thin:thin;
+    const tau0=((((target-Thb)%TAU)+TAU)%TAU)/w;
+    let tau=tau0;if(tau<travel)tau+=Math.ceil((travel-tau0)/per)*per;
+    const a0=tb+tau;
+    for(let i=0;i<S.N;i++){
+      const arr=a0+i*dts,slot=beam?i:(S.N-i)%S.N;
+      S.bunches.push(mkBunch(beam,slot,arr-travel));
+    }
+    return a0+(S.N-1)*dts;
+  }
+  const end0=sched(0,S.t+0.2);
+  S.injEnd=sched(1,end0-travel+0.3);
+  log('Injeção de '+T.nome+' iniciada ('+S.N+' pacotes por feixe)');
+  refreshUI();
+}
+function startRamp(){
+  if(S.state!=='injected'&&S.state!=='flat')return;
+  const T=TYPES[S.type],Et=T.Emax*S.tgt/100;
+  if(Et<=S.E*1.002){alertMsg('A energia alvo já foi atingida. Aumente o alvo para continuar.','info');return;}
+  S.state='ramp';log('Aceleração iniciada até '+fE(Et).join(' '));refreshUI();
+}
+function startColl(){
+  if(S.state!=='injected'&&S.state!=='flat')return;
+  S.state='coll';log('Feixes sendo apertados para colidir nos quatro detectores');refreshUI();
+}
+function dumpAll(why,cls){
+  if(S.state==='off'||S.state==='dump')return;
+  S.state='dump';S.auto=false;
+  for(const b of S.bunches){if(b.stage<3)b.alive=false;else{b.dump=true;b.prevDump=null;}}
+  S.bunches=S.bunches.filter(b=>b.alive);
+  log(why||'Descarga do feixe iniciada',cls);refreshUI();
+}
+function doQuench(){
+  const sec=Math.floor(Math.random()*8),nm='setor '+(sec+1)+'-'+((sec+1)%8+1);
+  S.quench={sec:sec,t:0};
+  alertMsg('Quench no '+nm+'. Descarga de emergência do feixe.','');
+  dumpAll('Quench no '+nm+': ímãs perderam a supercondutividade','bad');
+}
+function ringCount(){let n=0;for(const b of S.bunches)if(b.stage===3)n++;return n;}
+function autoStep(){
+  if(!S.auto)return;
+  if(S.state==='off')startInject();
+  else if(S.state==='injected')startRamp();
+  else if(S.state==='flat')startColl();
+}
+
+/* =====================================================================
+   Eventos de colisão (rastros no detector)
+   ===================================================================== */
+const DL=[[1.8,3.2,'80,230,255',0.55,1],[3.6,5.2,'110,255,150',0.42,1],[4.7,5.9,'120,140,255',0.6,1.8],
+          [6.2,7.2,'90,150,255',0.4,1],[8.6,9.6,'255,120,200',0.4,1]];
+function toW(D,x,y,z){return [D.cx+x*D.rx+z*D.tx,y,D.cz+x*D.rz+z*D.tz];}
+function addBar(ev,D,eta,phi,radius,zlim,len,col){
+  const sh=Math.sinh(eta),ch=Math.cosh(eta),n=Math.hypot(Math.cos(phi),Math.sin(phi),sh);
+  let lam=radius*ch;if(Math.abs(lam*sh/n)>zlim)lam=zlim/Math.abs(sh/n+1e-9);
+  const dx=Math.cos(phi)/n,dy=Math.sin(phi)/n,dz=sh/n;
+  const a=toW(D,dx*lam,dy*lam,dz*lam),b=toW(D,dx*(lam+len),dy*(lam+len),dz*(lam+len));
+  ev.bars.push([a[0],a[1],a[2],b[0],b[1],b[2],col]);
+}
+function addTrack(ev,D,pT,eta,phi,q,type){
+  const sc=D.sc,rE=3.6*sc,rH=6.2*sc,rM=8.6*sc,zE=5.2*sc,zH=7.2*sc,zM=9.6*sc;
+  const sh=Math.sinh(eta),E=pT*Math.cosh(eta),neutral=(type==='ph');
+  const rho=pT*2.3*sc,ds=0.3*sc,hitR=type==='mu'?rM:rE,zl=type==='mu'?zM:zE;
+  const pts=[0,0,0];let s=0,x=0,y=0,z=0,ang=phi,g=0;
+  while(g++<140){
+    s+=ds;
+    if(neutral){x=s*Math.cos(phi);y=s*Math.sin(phi);z=s*sh;ang=phi;}
+    else{const a=q*s/rho;x=q*rho*(Math.sin(phi+a)-Math.sin(phi));y=-q*rho*(Math.cos(phi+a)-Math.cos(phi));z=s*sh;ang=phi+a;}
+    pts.push(x,y,z);
+    if(Math.hypot(x,y)>=hitR||Math.abs(z)>=zl)break;
+  }
+  let col='#ffd86b',lenE=0.35+Math.min(3,Math.log(1+E)*0.7);
+  if(type==='e'){col='#6bff9d';addBar(ev,D,eta,Math.atan2(y,x),rE,zE,lenE,'#ff4d6d');}
+  else if(type==='ph'){col='#a8ffd0';addBar(ev,D,eta,phi,rE,zE,lenE,'#ff4d6d');}
+  else if(type==='mu'){col='#ff6bd6';addBar(ev,D,eta,Math.atan2(y,x),rM,zM,0.5,'#ff6bd6');}
+  else{
+    // hádron: segue reto até o calorímetro hadrônico
+    const dx=Math.cos(ang),dy=Math.sin(ang);let g2=0;
+    while(g2++<60&&Math.hypot(x,y)<rH&&Math.abs(z)<zH){x+=dx*ds;y+=dy*ds;z+=ds*sh;pts.push(x,y,z);}
+    addBar(ev,D,eta,Math.atan2(y,x),rH,zH,0.3+Math.min(2.2,Math.log(1+E)*0.5),'#5aa0ff');
+  }
+  const n=pts.length/3,arr=new Float32Array(pts.length);
+  for(let i=0;i<n;i++){const w=toW(D,pts[3*i],pts[3*i+1],pts[3*i+2]);arr[3*i]=w[0];arr[3*i+1]=w[1];arr[3*i+2]=w[2];}
+  ev.tracks.push({n:n,p:arr,c:col,dash:neutral});ev.n++;ev.eT+=E;
+}
+function makeEvent(ip,kind){
+  const D=DET[ip],ev={ip:ip,age:0,dur:4.4,tracks:[],bars:[],kind:kind,label:'',n:0,eT:0,met:null};
+  const add=(pT,eta,phi,q,type)=>addTrack(ev,D,pT,eta,phi,q,type);
+  const under=n=>{for(let i=0;i<n;i++)add(0.4+Math.abs(gauss())*0.9,rnd(-2.4,2.4),rnd(0,TAU),Math.random()<0.5?1:-1,'ch');};
+  const jet=(pT,eta,phi,n)=>{
+    for(let i=0;i<n;i++){
+      const pt=Math.max(0.5,pT*Math.pow(Math.random(),1.6)*0.6),e2=eta+gauss()*0.15,p2=phi+gauss()*0.15;
+      if(Math.random()<0.65)add(pt,e2,p2,Math.random()<0.5?1:-1,'ch');else add(pt,e2,p2,0,'ph');
+    }
+    addBar(ev,D,eta,phi,6.2*D.sc,7.2*D.sc,0.8+Math.min(4,Math.log(1+pT*Math.cosh(eta))*0.9),'#5aa0ff');
+  };
+  const met=phi=>{ev.met=toW(D,Math.cos(phi)*9.5*D.sc,Math.sin(phi)*9.5*D.sc,0);ev.metO=toW(D,0,0,0);};
+  const ph=rnd(0,TAU);
+  switch(kind){
+    case 'dijet':{const e1=rnd(-1.6,1.6);jet(rnd(60,200),e1,ph,9);jet(rnd(60,200),-e1+gauss()*0.5,ph+PI+gauss()*0.1,9);under(10);ev.label='Dois jatos de partículas (quarks ou glúons espalhados)';break;}
+    case 'Z':{add(rnd(30,55),rnd(-1.8,1.8),ph,1,'mu');add(rnd(30,55),rnd(-1.8,1.8),ph+PI+gauss()*0.2,-1,'mu');under(10);ev.label='Bóson Z que decai em dois múons';break;}
+    case 'W':{add(rnd(25,45),rnd(-1.8,1.8),ph,1,'e');met(ph+PI);under(10);ev.label='Bóson W que decai em elétron e neutrino';break;}
+    case 'top':{for(let i=0;i<4;i++)jet(rnd(50,110),rnd(-2,2),rnd(0,TAU),7);add(rnd(25,45),rnd(-1.5,1.5),rnd(0,TAU),1,'mu');met(rnd(0,TAU));under(14);ev.label='Par top–antitop (a partícula elementar mais pesada)';break;}
+    case 'H':{
+      if(Math.random()<0.5){add(rnd(50,70),rnd(-1.5,1.5),ph,0,'ph');add(rnd(50,70),rnd(-1.5,1.5),ph+PI+gauss()*0.3,0,'ph');ev.label='Candidato a Higgs: H para dois fótons';}
+      else{for(let i=0;i<4;i++)add(rnd(18,40),rnd(-2,2),rnd(0,TAU),i%2?1:-1,'mu');ev.label='Candidato a Higgs: H para quatro múons';}
+      under(12);break;}
+    case 'qgp':{const n=S.q===0?45:S.q===1?70:95;for(let i=0;i<n;i++)add(0.35+Math.abs(gauss())*0.7,rnd(-3,3),rnd(0,TAU),Math.random()<0.5?1:-1,Math.random()<0.12?'ph':'ch');ev.label='Colisão central de chumbo: plasma de quarks e glúons';break;}
+    case 'eeqq':{const e1=rnd(-1.2,1.2);jet(rnd(35,50),e1,ph,10);jet(rnd(35,50),-e1,ph+PI,10);ev.label='e⁺e⁻ vira Z e depois dois jatos de hádrons';break;}
+    case 'eeww':{for(let i=0;i<4;i++)jet(rnd(25,45),rnd(-1.6,1.6),rnd(0,TAU),6);ev.label='e⁺e⁻ vira par W⁺W⁻';break;}
+    default:{under(14+Math.floor(Math.random()*12));for(let i=0;i<3;i++)add(rnd(0.6,3),rnd(-2,2),rnd(0,TAU),0,'ph');ev.label='Colisão de baixo momento (fundo)';}
+  }
+  return ev;
+}
+function pickKind(){
+  const rs=2*S.E;
+  if(S.type==='pb')return 'qgp';
+  if(S.type==='e'){return rs>=161&&Math.random()<0.35?'eeww':'eeqq';}
+  const w=[['minbias',50]];
+  if(rs>400)w.push(['dijet',22]);
+  if(rs>600){w.push(['W',9]);w.push(['Z',9]);}
+  if(rs>1500)w.push(['top',5]);
+  if(rs>3000)w.push(['H',6]);
+  let tot=0;w.forEach(x=>tot+=x[1]);let r=Math.random()*tot;
+  for(const x of w){r-=x[1];if(r<=0)return x[0];}
+  return 'minbias';
+}
+function spawnEvent(ip,kind){
+  const ev=makeEvent(ip,kind||pickKind());
+  const mine=S.events.filter(e=>e.ip===ip);
+  if(mine.length>=3)S.events.splice(S.events.indexOf(mine[0]),1);
+  S.events.push(ev);
+  const D=DET[ip];S.flashes.push({x:D.cx,y:0,z:D.cz,age:0,big:1});
+  S.lastEv={ip:ip,label:ev.label,n:ev.n,eT:ev.eT};
+  const rare=ev.kind==='H'||ev.kind==='top'||ev.kind==='Z'||ev.kind==='W';
+  log(D.name+': '+ev.label,ev.kind==='H'?'star':'');
+  updateEvBox();
+  blip(rare?520:260,0.12);
+}
+function updateEvBox(){
+  const b=$('evBox');if(!b||!S.lastEv)return;
+  const l=S.lastEv;
+  b.innerHTML='<b>'+DET[l.ip].name+'</b><br>'+l.label+'<br>'+l.n+' traços registrados, energia transversa total de cerca de '+nf(l.eT,0)+' GeV';
+}
+
+/* =====================================================================
+   Simulação
+   ===================================================================== */
+function th3(x,a,b){return x<=a?0:Math.pow(clamp((x-a)/(b-a),0,1),0.8);}
+function update(dt){
+  S.t+=dt;
+  const T=TYPES[S.type],hasRing=ringCount()>0;
+  // ---- velocidade angular e fase global
+  const bet=beta(S.E,T.m);
+  S.Th+=OMEGA0*bet*dt;
+  // ---- rampa de energia
+  if(S.state==='ramp'){
+    const Et=T.Emax*S.tgt/100;
+    let rate=0.45*(S.rf/100);
+    if(S.type==='e')rate*=1-0.8*Math.pow(S.E/T.Emax,4);
+    S.E=Math.min(Et,S.E*Math.exp(rate*dt));
+    if(S.E>=Et*0.9999){S.E=Et;S.state='flat';log('Energia alvo atingida: '+fE(S.E).join(' ')+' por feixe','good');refreshUI();autoStep();}
+  }
+  // ---- cruzamento dos feixes
+  const wantColl=S.state==='coll';
+  S.coll=clamp(S.coll+(wantColl?dt/4:-dt/2),0,1);
+  // ---- perdas e quench
+  S.mism=clamp((Math.abs(S.focus-70)-12)/35,0,2);
+  S.loss=0.0003+(S.state==='coll'?0.0012:0)+0.05*S.mism*S.mism+0.6*Math.pow(Math.max(0,S.inten-1.25),2);
+  if(hasRing&&S.state!=='dump'){
+    S.frac*=Math.exp(-S.loss*dt);
+    S.qAcc=Math.max(0,S.qAcc+(S.loss-0.03)*5*dt);
+    if(S.loss>0.03&&S.t-S.lastWarn>7){S.lastWarn=S.t;alertMsg('Perdas de feixe altas. Ajuste a focalização ou reduza as partículas por pacote.','');}
+    if(S.qAcc>1)doQuench();
+    else if(S.frac<0.03)dumpAll('Feixe esgotado: descarga automática');
+  }
+  if(S.quench){S.quench.t+=dt;if(S.quench.t>7)S.quench=null;}
+  // ---- pacotes
+  updBunches(dt);
+  // ---- fim da injeção / da descarga
+  if(S.state==='inj'&&S.t>=S.injEnd+0.15){
+    S.state='injected';log('Os dois feixes estão no anel ('+fE(S.E).join(' ')+' por partícula)','good');refreshUI();autoStep();
+  }
+  if(S.state==='dump'&&S.bunches.length===0){
+    S.state='off';S.E=Einj();S.frac=1;S.qAcc=0;S.coll=0;log('Anel vazio. Máquina pronta para nova injeção');refreshUI();
+  }
+  // ---- luminosidade e contagens
+  const ring=ringCount()>0;
+  if(S.state==='coll'&&ring){
+    const g=S.E/T.m,b=beta(S.E,T.m),f=b*CLIGHT/CIRC,k=Math.max(1,Math.round(S.N*T.ks));
+    const Np=T.Np*S.inten*S.frac,bs=lerp(T.bi,T.bf,S.coll*S.coll*(3-2*S.coll));
+    S.emul=1+1.5*S.mism*S.mism;
+    const sig2=T.en*bs/(b*g)*S.emul*1e4;         // cm²
+    S.L=f*k*Np*Np/(4*PI*sig2)*Math.pow(S.coll,3);
+    const rate=4*S.L*T.sig;S.rate=rate;S.mu=S.L*T.sig/(k*f);
+    const tm=dt*S.tmul;
+    S.Lint+=S.L*tm;S.nColl+=rate*tm;
+    const rs=2*S.E;
+    if(S.type==='p'){
+      const nW=4*S.L*2e-31*th3(rs,150,14000)*tm,nZ=4*S.L*6e-32*th3(rs,150,14000)*tm;
+      S.nW+=nW;S.nZ+=nZ;
+      S.nTop+=4*S.L*9e-34*th3(rs,700,14000)*tm;
+      S.nH+=4*S.L*5.5e-35*th3(rs,500,14000)*tm;
+    }else if(S.type==='e'){
+      S.nZ+=4*S.L*3e-32*Math.exp(-Math.pow((rs-91.2)/10,2))*tm;
+      S.nW+=4*S.L*1.7e-35*(rs>161?Math.min(1,(rs-161)/30):0)*tm;
+    }
+    const sn=S.seen;
+    if(!sn.wz&&(S.nW+S.nZ)>=1){sn.wz=true;log('Primeiros bósons W e Z registrados','star');}
+    if(!sn.top&&S.nTop>=1){sn.top=true;log('Primeiro par top–antitop registrado','star');}
+    if(!sn.h&&S.nH>=1){sn.h=true;log('Primeiro candidato a Higgs registrado','star');}
+    if(!sn.h5&&S.nH>=25){sn.h5=true;log('Significância de 5 sigma: bóson de Higgs descoberto','star');alertMsg('5 sigma! Descoberta do bóson de Higgs','good');}
+  }else{S.L=Math.max(0,S.L*Math.exp(-dt*3));if(S.L<1)S.L=0;S.rate=0;S.mu=0;}
+  // ---- eventos expiram
+  for(let i=S.events.length-1;i>=0;i--){S.events[i].age+=dt;if(S.events[i].age>S.events[i].dur)S.events.splice(i,1);}
+  for(let i=S.flashes.length-1;i>=0;i--){S.flashes[i].age+=dt;if(S.flashes[i].age>0.8)S.flashes.splice(i,1);}
+  // ---- fótons síncrotron
+  if(S.rays&&ring){
+    const T2={p:6,e:110,pb:10}[S.type],tot=T2*Math.pow(S.E/T.Emax,3)*dt;
+    let n=Math.floor(tot+Math.random());
+    const rb=S.bunches.filter(b=>b.stage===3);
+    while(n-->0&&S.photons.length<240&&rb.length){
+      const b=rb[Math.floor(Math.random()*rb.length)];
+      S.photons.push({x:b.pos[0],y:b.pos[1],z:b.pos[2],vx:b.tx*rnd(55,95)+b.rx*rnd(2,8),vz:b.tz*rnd(55,95)+b.rz*rnd(2,8),age:0,life:rnd(0.5,1)});
+    }
+  }
+  for(let i=S.photons.length-1;i>=0;i--){const p=S.photons[i];p.age+=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;if(p.age>p.life)S.photons.splice(i,1);}
+  // ---- histórico
+  S.histT+=dt;
+  if(S.histT>0.3){S.histT=0;S.hist.push([ring?S.E/T.Emax:0,S.L>1?Math.log10(S.L):0]);if(S.hist.length>220)S.hist.shift();}
+  audioTick();
+}
+function updBunches(dt){
+  const T=TYPES[S.type],N=S.N,tt=TL+TB+TT;
+  let any=false;
+  for(const b of S.bunches){
+    if(b.stage<3){
+      const u=S.t-b.launch;
+      if(u<0){b.stage=-1;continue;}
+      if(u<TL){b.stage=0;b.u=u;}
+      else if(u<TL+TB){b.stage=1;b.u=u-TL;}
+      else if(u<tt){b.stage=2;b.u=u-TL-TB;}
+      else b.stage=3;
+    }
+    if(b.stage===3){
+      b.th=b.beam?-S.Th+TAU*b.slot/N:S.Th+TAU*b.slot/N;
+      if(b.dump){
+        const d=wrap(b.th-DUMP_TH);
+        if(b.prevDump!==null&&Math.abs(d)<1&&((b.beam===0&&b.prevDump<0&&d>=0)||(b.beam===1&&b.prevDump>0&&d<=0))){
+          b.stage=4;b.u=0;
+        }
+        b.prevDump=d;
+      }
+    }
+    if(b.stage===4){b.u+=dt;if(b.u>0.8){b.alive=false;any=true;S.flashes.push({x:b.pos[0],y:0,z:b.pos[2],age:0,big:0});}}
+    if(b.stage>=0)bunchPos(b);
+  }
+  if(any)S.bunches=S.bunches.filter(b=>b.alive);
+  // ---- detecção de cruzamentos nos pontos de interação
+  if(S.state==='coll'&&S.coll>0.85){
+    const rb0=[],rb1=[];
+    for(const b of S.bunches){if(b.stage===3){(b.beam?rb1:rb0).push(b);}}
+    for(const a of rb0){
+      for(let ip=0;ip<4;ip++){
+        const d=wrap(a.th-IPS[ip].th),pd=a.prevD[ip];
+        if(pd!==null&&pd<0&&d>=0&&Math.abs(d)<0.5){
+          for(const c of rb1){
+            if(Math.abs(wrap(c.th-IPS[ip].th))<0.07){crossing(ip);break;}
+          }
+        }
+        a.prevD[ip]=d;
+      }
+    }
+  }else{for(const b of S.bunches)b.prevD=[null,null,null,null];}
+}
+function crossing(ip){
+  const D=DET[ip];
+  S.flashes.push({x:D.cx,y:0,z:D.cz,age:0.35,big:0});
+  const pv=clamp((Math.log10(Math.max(S.L,1))-24)/8+0.2,0.1,1);
+  if(S.t>S.nextEv[ip]&&Math.random()<pv*0.8){S.nextEv[ip]=S.t+0.55;spawnEvent(ip);}
+}
+
+/* =====================================================================
+   Desenho
+   ===================================================================== */
+const PAL=[];
+for(let i=0;i<13;i++)PAL.push(['','']);
+function updPal(){
+  const T=TYPES[S.type],ring=ringCount()>0;
+  const B=ring?clamp(Math.sqrt(S.E*S.E-T.m*T.m)*T.AZ/(0.2998*RHO)/8.4,0,1):0.05;
+  const rf=0.5+0.5*Math.sin(S.t*14)*(S.state==='ramp'?1:0.35);
+  PAL[0]=['rgba(18,44,130,.6)','rgba('+(70+B*100|0)+','+(140+B*100|0)+',255,'+(0.4+0.5*B)+')'];
+  PAL[1]=['rgba(120,30,40,.62)','rgba(255,'+(100+B*80|0)+',90,'+(0.5+0.3*B)+')'];
+  PAL[2]=['rgba(130,95,15,.72)','rgba(255,'+(190+rf*50|0)+',80,'+(0.45+0.45*rf)+')'];
+  PAL[3]=['rgba(40,50,70,.88)','rgba(150,165,190,.6)'];
+  PAL[4]=['rgba(20,100,60,.72)','rgba(110,255,170,.6)'];
+  PAL[5]=['rgba(130,70,10,.72)','rgba(255,160,60,.65)'];
+  PAL[6]=['rgba(20,110,120,.66)','rgba(120,255,240,.55)'];
+  PAL[7]=['rgba(70,40,130,.66)','rgba(190,150,255,.6)'];
+  PAL[8]=['rgba(70,90,120,.5)','rgba(140,170,210,.35)'];
+  PAL[9]=['rgba(90,50,20,.88)','rgba(255,150,70,.45)'];
+  PAL[10]=['rgba(80,100,130,.5)','rgba(170,200,240,.4)'];
+  PAL[11]=['rgba(120,120,140,.85)','rgba(235,240,255,.7)'];
+  PAL[12]=['rgba(160,0,20,.85)','rgba(255,70,90,.95)'];
+}
+const QN=36,BK=[];
+for(let k=0;k<13;k++){BK.push([]);for(let q=0;q<QN;q++)BK[k].push([]);}
+function drawTubes(){
+  for(let k=0;k<13;k++)for(let q=0;q<QN;q++)BK[k][q].length=0;
+  const qs=S.quench&&S.quench.t<6?S.quench.sec:-9,qf=Math.sin(S.t*18)>0;
+  for(const it of ITEMS){
+    if(!P(it.x1,it.y1,it.z1))continue;
+    const ax=PX,ay=PY,as=PS;
+    if(!P(it.x2,it.y2,it.z2))continue;
+    if((ax<-60&&PX<-60)||(ax>W+60&&PX>W+60)||(ay<-60&&PY<-60)||(ay>H+60&&PY>H+60))continue;
+    const q=Math.min(QN-1,Math.floor(it.w*(as+PS)*0.5*2));
+    const k=(it.sec===qs&&qf)?12:it.k;
+    BK[k][q].push(ax,ay,PX,PY);
+  }
+  ctx.lineCap='round';
+  for(let k=0;k<13;k++){
+    for(let q=0;q<QN;q++){
+      const a=BK[k][q];if(!a.length)continue;
+      const lw=Math.max(1,(q+0.5)/2);
+      ctx.beginPath();
+      for(let i=0;i<a.length;i+=4){ctx.moveTo(a[i],a[i+1]);ctx.lineTo(a[i+2],a[i+3]);}
+      ctx.globalCompositeOperation='source-over';ctx.strokeStyle=PAL[k][0];ctx.lineWidth=lw;ctx.stroke();
+      ctx.globalCompositeOperation='lighter';ctx.strokeStyle=PAL[k][1];ctx.lineWidth=Math.max(0.8,lw*0.45);ctx.stroke();
+    }
+  }
+  ctx.lineCap='butt';
+}
+function drawFloor(){
+  ctx.globalCompositeOperation='source-over';ctx.lineWidth=1;ctx.strokeStyle='rgba(100,150,230,.10)';
+  for(let r=40;r<=240;r+=40){
+    ctx.beginPath();let pen=false;
+    for(let i=0;i<=64;i++){const a=i/64*TAU;if(P(r*Math.cos(a),-8,r*Math.sin(a))){if(pen)ctx.lineTo(PX,PY);else ctx.moveTo(PX,PY);pen=true;}else pen=false;}
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  for(let i=0;i<16;i++){const a=i/16*TAU;if(P(20*Math.cos(a),-8,20*Math.sin(a))){const x0=PX,y0=PY;if(P(240*Math.cos(a),-8,240*Math.sin(a))){ctx.moveTo(x0,y0);ctx.lineTo(PX,PY);}}}
+  ctx.stroke();
+}
+function drawStars(){
+  ctx.globalCompositeOperation='lighter';
+  for(const s of STARS){
+    const x=(((s[0]*W-cam.yaw*70)%W)+W)%W,y=s[1]*H;
+    ctx.globalAlpha=s[3]*(0.7+0.3*Math.sin(S.t*1.5+s[0]*40));ctx.fillStyle='#bcd2ff';ctx.fillRect(x,y,s[2],s[2]);
+  }
+  ctx.globalAlpha=1;
+}
+function drawBeamPipes(){
+  const o=[0,0,0],ring=ringCount()>0;
+  ctx.globalCompositeOperation='lighter';
+  for(let b=0;b<2;b++){
+    ctx.beginPath();let pen=false,s0=1;
+    for(let i=0;i<=160;i++){
+      bp(b,i/160*TAU,o);
+      if(P(o[0],o[1],o[2])){if(pen)ctx.lineTo(PX,PY);else{ctx.moveTo(PX,PY);s0=PS;}pen=true;}else pen=false;
+    }
+    ctx.strokeStyle=b?'rgba(255,170,70,'+(ring?0.55:0.14)+')':'rgba(80,200,255,'+(ring?0.55:0.14)+')';
+    ctx.lineWidth=clamp(0.5*s0,1,3);ctx.stroke();
+  }
+}
+function drawDet(D){
+  const sc=D.sc;
+  if(!P(D.cx,0,D.cz))return;
+  const s0=PS;
+  let boost=0;for(const ev of S.events)if(ev.ip===DET.indexOf(D))boost=Math.max(boost,clamp(1-ev.age/2.2,0,1));
+  const NP=16;
+  for(const L of DL){
+    const rr=L[0]*sc,hl=L[1]*sc,mu=L[2]==='255,120,200'?[-hl,-hl/3,hl/3,hl]:[-hl,hl];
+    const rings=[];let ok=true;
+    for(const w of mu){
+      const pts=new Float32Array(NP*2);
+      for(let i=0;i<NP;i++){
+        const a=TAU*i/NP,x=Math.cos(a)*rr,y=Math.sin(a)*rr;
+        if(!P(D.cx+x*D.rx+w*D.tx,y,D.cz+x*D.rz+w*D.tz)){ok=false;break;}
+        pts[2*i]=PX;pts[2*i+1]=PY;
+      }
+      if(!ok)break;rings.push(pts);
+    }
+    if(!ok)continue;
+    ctx.globalCompositeOperation='lighter';
+    ctx.strokeStyle='rgba('+L[2]+','+clamp(L[3]+boost*0.35,0,0.95)+')';
+    ctx.lineWidth=Math.max(0.8,0.12*sc*s0*L[4]);
+    ctx.beginPath();
+    for(const pts of rings){
+      ctx.moveTo(pts[0],pts[1]);
+      for(let i=1;i<NP;i++)ctx.lineTo(pts[2*i],pts[2*i+1]);
+      ctx.closePath();
+    }
+    const a0=rings[0],a1=rings[rings.length-1];
+    for(let i=0;i<NP;i+=2){ctx.moveTo(a0[2*i],a0[2*i+1]);ctx.lineTo(a1[2*i],a1[2*i+1]);}
+    ctx.stroke();
+  }
+}
+function drawBunches(){
+  const nUse=QP[S.q],shr=1/(1+0.18*Math.log(Math.max(1,S.E/TYPES[S.type].m)));
+  ctx.globalCompositeOperation='lighter';
+  for(let pass=0;pass<2;pass++){
+    ctx.fillStyle=pass?'rgb(255,190,100)':'rgb(110,215,255)';
+    ctx.strokeStyle=pass?'rgba(255,170,70,.45)':'rgba(80,200,255,.45)';
+    for(const b of S.bunches){
+      if(b.stage<0||b.beam!==pass)continue;
+      const o=b.pos,fade=b.stage===4?1-b.u/0.8:1,a=clamp(Math.sqrt(S.frac),0.3,1)*fade;
+      if(!P(o[0],o[1],o[2]))continue;
+      const hx=PX,hy=PY,s=PS;
+      const gs=clamp(s*4.5+5,6,170);
+      ctx.globalAlpha=a*0.9;ctx.drawImage(pass?SPR.o:SPR.b,hx-gs/2,hy-gs/2,gs,gs);
+      // cauda
+      const tl=b.stage===3?6:4;
+      if(P(o[0]-b.tx*tl,o[1],o[2]-b.tz*tl)){
+        ctx.globalAlpha=a*0.5;ctx.lineWidth=clamp(s*0.9,1,5);ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(PX,PY);ctx.stroke();
+      }
+      // partículas
+      const sg=b.stage===3?0.55*shr*Math.sqrt(S.emul):0.7,sl=b.stage===3?1:1.2,px=clamp(s*0.32,1.2,3.4);
+      ctx.globalAlpha=a;
+      const off=b.off;
+      for(let i=0;i<nUse;i++){
+        const t=off[3*i]*sl,r=off[3*i+1]*sg,v=off[3*i+2]*sg;
+        if(P(o[0]+b.tx*t+b.rx*r,o[1]+v,o[2]+b.tz*t+b.rz*r))ctx.fillRect(PX-px/2,PY-px/2,px,px);
+      }
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function drawPhotons(){
+  if(!S.photons.length)return;
+  ctx.globalCompositeOperation='lighter';ctx.lineWidth=1.2;
+  for(const p of S.photons){
+    if(!P(p.x,p.y,p.z))continue;const x=PX,y=PY;
+    if(!P(p.x-p.vx*0.05,p.y,p.z-p.vz*0.05))continue;
+    ctx.globalAlpha=(1-p.age/p.life)*0.8;ctx.strokeStyle='rgb(190,230,255)';
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(PX,PY);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function drawEvents(){
+  ctx.globalCompositeOperation='lighter';
+  for(const ev of S.events){
+    const D=DET[ev.ip];
+    if(!P(D.cx,0,D.cz))continue;
+    const s0=PS,age=ev.age,gp=clamp(age/0.6,0,1),fade=age<2.9?1:clamp(1-(age-2.9)/(ev.dur-2.9),0,1);
+    ctx.globalAlpha=fade;
+    // barras de calorímetro
+    const bpv=clamp((age-0.35)/0.4,0,1);
+    if(bpv>0){
+      ctx.lineWidth=clamp(0.42*s0*D.sc,1.2,7);
+      for(const b of ev.bars){
+        if(!P(b[0],b[1],b[2]))continue;const x0=PX,y0=PY;
+        if(!P(b[0]+(b[3]-b[0])*bpv,b[1]+(b[4]-b[1])*bpv,b[2]+(b[5]-b[2])*bpv))continue;
+        ctx.strokeStyle=b[6];ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(PX,PY);ctx.stroke();
+      }
+    }
+    // trajetórias
+    ctx.lineWidth=clamp(0.14*s0*D.sc,0.9,3);
+    for(const t of ev.tracks){
+      const nSeg=(t.n-1)*gp,full=Math.floor(nSeg),fr=nSeg-full,p=t.p;
+      ctx.strokeStyle=t.c;ctx.beginPath();let pen=false;
+      if(t.dash)ctx.setLineDash([3,3]);
+      for(let i=0;i<=full&&i<t.n;i++){
+        if(P(p[3*i],p[3*i+1],p[3*i+2])){if(pen)ctx.lineTo(PX,PY);else ctx.moveTo(PX,PY);pen=true;}else pen=false;
+      }
+      if(fr>0&&full<t.n-1){
+        const i=full;
+        if(P(p[3*i]+(p[3*i+3]-p[3*i])*fr,p[3*i+1]+(p[3*i+4]-p[3*i+1])*fr,p[3*i+2]+(p[3*i+5]-p[3*i+2])*fr)){if(pen)ctx.lineTo(PX,PY);}
+      }
+      ctx.stroke();
+      if(t.dash)ctx.setLineDash([]);
+    }
+    if(ev.met&&age>0.5&&P(ev.metO[0],ev.metO[1],ev.metO[2])){
+      const x0=PX,y0=PY;
+      if(P(ev.met[0],ev.met[1],ev.met[2])){ctx.setLineDash([5,4]);ctx.strokeStyle='#ff5fe0';ctx.lineWidth=clamp(0.2*s0*D.sc,1,3);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(PX,PY);ctx.stroke();ctx.setLineDash([]);}
+    }
+    // brilho no ponto de colisão
+    if(P(D.cx,0,D.cz)){
+      const g=clamp(s0*12*(1-age/2.5)+14,0,140);
+      if(age<2.5){ctx.globalAlpha=fade*0.8*(1-age/2.5);ctx.drawImage(SPR.w,PX-g/2,PY-g/2,g,g);}
+    }
+  }
+  ctx.globalAlpha=1;
+  for(const f of S.flashes){
+    if(!P(f.x,f.y,f.z))continue;
+    const k=f.age/0.8,sz=clamp(PS*(f.big?26:10)*(0.4+k),4,260);
+    ctx.globalAlpha=(1-k)*(f.big?0.9:0.55);ctx.drawImage(f.big?SPR.w:SPR.g,PX-sz/2,PY-sz/2,sz,sz);
+  }
+  ctx.globalAlpha=1;
+}
+function drawDumpGlow(){
+  // brilho nos blocos de extração durante a descarga
+  if(S.state!=='dump')return;
+  ctx.globalCompositeOperation='lighter';
+  for(let b=0;b<2;b++){
+    const th=DUMP_TH,sg=b?-1:1,tx=-Math.sin(th)*sg,tz=Math.cos(th)*sg,r=R+(b?-1:1)*SEP*Math.sin(2*th);
+    if(P(r*Math.cos(th)+tx*35,0,r*Math.sin(th)+tz*35)){
+      const g=clamp(PS*22,10,150);ctx.globalAlpha=0.5+0.4*Math.sin(S.t*20);ctx.drawImage(SPR.o,PX-g/2,PY-g/2,g,g);
+    }
+  }
+  ctx.globalAlpha=1;
+}
+function drawLabels(){
+  if(!S.labels)return;
+  ctx.globalCompositeOperation='source-over';ctx.textBaseline='middle';
+  for(const l of LABELS){
+    if(!P(l.x,l.y,l.z))continue;
+    const fs=clamp(PS*(l.big?7.5:6),l.big?11:10,l.big?16:13);
+    ctx.font=(l.big?'650 ':'500 ')+fs+'px system-ui,sans-serif';
+    ctx.fillStyle=l.big?'rgba(235,245,255,.95)':'rgba(170,195,235,.78)';
+    ctx.textAlign='center';ctx.fillText(l.t,PX,PY);
+  }
+}
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  ctx.clearRect(0,0,W,H);
+  camSetup();updPal();
+  drawStars();
+  drawFloor();
+  drawTubes();
+  // detectores, do mais distante ao mais próximo
+  const order=DET.map(d=>{P(d.cx,0,d.cz);return {d:d,z:PZ};}).sort((a,b)=>b.z-a.z);
+  for(const o of order)drawDet(o.d);
+  drawBeamPipes();
+  drawBunches();
+  drawPhotons();
+  drawDumpGlow();
+  drawEvents();
+  drawLabels();
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+}
+
+/* =====================================================================
+   Som (opcional)
+   ===================================================================== */
+let AC=null,hum=null,hg=null,soundOn=false;
+function setSound(on){
+  soundOn=on;
+  if(on&&!AC){
+    try{
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      hum=AC.createOscillator();hg=AC.createGain();
+      const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=420;
+      hum.type='sawtooth';hum.frequency.value=48;hg.gain.value=0;
+      hum.connect(fl);fl.connect(hg);hg.connect(AC.destination);hum.start();
+    }catch(e){AC=null;soundOn=false;}
+  }
+  if(AC){if(on)AC.resume();else AC.suspend();}
+  $('bSnd').classList.toggle('on',soundOn);
+}
+function audioTick(){
+  if(!AC||!soundOn)return;
+  const T=TYPES[S.type],act=ringCount()>0;
+  hg.gain.setTargetAtTime(act?0.05:0,AC.currentTime,0.25);
+  hum.frequency.setTargetAtTime(44+Math.log10(1+S.E/Einj()*3)*38+(S.state==='ramp'?10:0),AC.currentTime,0.2);
+}
+function blip(f,d){
+  if(!AC||!soundOn)return;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.frequency.value=f;g.gain.setValueAtTime(0.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);
+}
+
+/* =====================================================================
+   Interface
+   ===================================================================== */
+const STATE_TXT={off:['Desligado','s-off'],inj:['Injetando','s-inj'],injected:['Feixes injetados','s-flat'],ramp:['Acelerando','s-ramp'],
+  flat:['Energia alvo','s-flat'],coll:['Colisões','s-coll'],dump:['Descarregando','s-dump']};
+const ROWS=[
+  ['Energia por partícula','dE'],['Energia de colisão (soma dos dois feixes)','dS'],['Velocidade','dV'],['Fator de Lorentz (γ)','dG'],
+  ['Campo dos dipolos','dB'],['Voltas por segundo (real)','dF'],['Corrente do feixe','dI'],['Partículas restantes','dFr'],
+  ['sep'],
+  ['Luminosidade por experimento','dL'],['Luminosidade acumulada','dLi'],['Colisões por cruzamento de pacotes','dMu'],
+  ['Colisões por segundo (4 detectores)','dRate'],['Colisões acumuladas','dN'],['Bósons W e Z','dWZ'],['Pares top–antitop','dTop'],['Candidatos a Higgs','dH'],
+  ['sep'],
+  ['Perda de feixe','dLoss'],['Perda por luz síncrotron','dSync'],['Temperatura dos ímãs','dTemp'],['Cavidades RF','dRF']
+];
+const EL={};
+function buildData(){
+  const dl=$('dl');let h='';
+  for(const r of ROWS){if(r[0]==='sep'){h+='<div class="sep"></div>';continue;}h+='<span>'+r[0]+'</span><b id="'+r[1]+'">—</b>';}
+  dl.innerHTML=h;
+  for(const r of ROWS)if(r[1])EL[r[1]]=$(r[1]);
+}
+function setT(id,v){const e=EL[id];if(e&&e.textContent!==v)e.textContent=v;}
+function txt(id,v){const e=$(id);if(e&&e.textContent!==v)e.textContent=v;}
+function refreshUI(){
+  const off=S.state==='off';
+  $('bInj').disabled=!off;
+  $('bAcc').disabled=!(S.state==='injected'||S.state==='flat');
+  $('bCol').disabled=!(S.state==='injected'||S.state==='flat');
+  $('bDump').disabled=off||S.state==='dump';
+  $('bAuto').textContent=S.auto?'Parar sequência automática':'Sequência automática';
+  $('bAuto').classList.toggle('stop',S.auto);$('bAuto').classList.toggle('go',!S.auto);
+  document.querySelectorAll('#ptype button').forEach(b=>b.disabled=!off);
+  $('sN').disabled=!off;
+  const T=TYPES[S.type];
+  txt('vTgt',fE(T.Emax*S.tgt/100).join(' '));
+  txt('vRf',(S.rf/100*16).toFixed(1).replace('.',',')+' MV');
+  txt('vN',String(S.N));
+  txt('vInt',nf(S.inten*T.Np/(T.Np>1e9?1e11:1e7),2)+(T.Np>1e9?'×10¹¹':'×10⁷'));
+  txt('vFoc',S.focus+'%');
+}
+function updateHUD(){
+  const T=TYPES[S.type],ring=ringCount()>0;
+  let st=STATE_TXT[S.state]||STATE_TXT.off,label=st[0],cls=st[1];
+  if(S.quench&&S.quench.t<6){label='Quench';cls='s-quench';}
+  const bd=$('badge');if(bd.textContent!==label)bd.textContent=label;const c='badge '+cls;if(bd.className!==c)bd.className=c;
+  if(ring){
+    const e=fE(S.E);txt('eVal',e[0]);txt('eUnit',e[1]);
+    txt('eSub','por '+(S.type==='pb'?'nucleon':'partícula')+', '+T.nome);
+    txt('rS',fE(2*S.E).join(' '));
+  }else{txt('eVal','—');txt('eUnit','');txt('eSub',S.state==='inj'?'Injetando '+T.nome:'Nenhum feixe no anel');txt('rS','—');}
+  const g=S.E/T.m,p=Math.sqrt(Math.max(0,S.E*S.E-T.m*T.m)),B=ring?p*T.AZ/(0.2998*RHO):0;
+  txt('rV',ring?fBeta(S.E,T.m):'—');
+  txt('rB',ring?nf(B,B<1?3:2)+' T':'—');
+  const b=beta(S.E,T.m),f=b*CLIGHT/CIRC,k=Math.max(1,Math.round(S.N*T.ks));
+  const I=ring?S.frac*S.inten*k*2*T.Np*1.602e-19*f*(T.Z):0;   // dois feixes (carga total)
+  const I1=ring?S.frac*S.inten*k*T.Np*1.602e-19*f*T.Z:0;
+  setT('dE',ring?fE(S.E).join(' '):'—');
+  setT('dS',ring?fE(2*S.E).join(' '):'—');
+  setT('dV',ring?fBeta(S.E,T.m):'—');
+  setT('dG',ring?(g<1e4?nf(g,1):fSci(g)):'—');
+  setT('dB',ring?nf(B,B<1?3:2)+' T':'—');
+  setT('dF',ring?nf(f/1000,3)+' kHz':'—');
+  setT('dI',ring?(I1>=1?nf(I1,2)+' A':nf(I1*1000,1)+' mA')+' por feixe':'—');
+  setT('dFr',ring?nf(S.frac*100,1)+'%':'—');
+  setT('dL',S.L>1?fSci(S.L)+' cm⁻²s⁻¹':'—');
+  const li=S.Lint;setT('dLi',li>0?(li>=1e39?nf(li/1e39,2)+' fb⁻¹':li>=1e36?nf(li/1e36,2)+' pb⁻¹':li>=1e33?nf(li/1e33,2)+' nb⁻¹':fSci(li)+' cm⁻²'):'0');
+  setT('dMu',S.mu>0?nf(S.mu,S.mu<10?2:1):'—');
+  setT('dRate',S.rate>0?fSci(S.rate)+' /s':'—');
+  setT('dN',S.nColl>0?fSci(S.nColl):'0');
+  setT('dWZ',S.type==='pb'?'—':fSci(S.nW+S.nZ));
+  setT('dTop',S.type==='p'?fSci(S.nTop):'—');
+  setT('dH',S.type==='p'?(S.nH<10?nf(S.nH,1):fSci(S.nH)):(S.type==='e'?'inacessível (energia baixa demais)':'—'));
+  setT('dLoss',ring?nf(S.loss*100,2)+'% por s':'—');
+  const gm=S.E/T.m*0.000511,U=88.46/RHO*Math.pow(gm,4)*T.Z*T.Z;   // keV por volta
+  setT('dSync',ring?(U>=1e6?nf(U/1e6,2)+' GeV':U>=1e3?nf(U/1e3,2)+' MeV':nf(U,2)+' keV')+' por volta':'—');
+  const tq=1.9+(S.quench?7.3*Math.exp(-S.quench.t/3):0);
+  setT('dTemp',nf(tq,2)+' K (hélio superfluido)');
+  setT('dRF',ring?nf(S.rf/100*16,1)+' MV a 400,8 MHz':'desligadas');
+  drawHist();
+}
+function drawHist(){
+  const c=$('hist');if(!c||!$('t-data').classList.contains('on'))return;
+  const x=c.getContext('2d'),w=c.width,h=c.height;
+  x.clearRect(0,0,w,h);x.lineWidth=2.5;
+  const n=S.hist.length;if(n<2)return;
+  [[0,'#5fd0ff',v=>v],[1,'#ffb454',v=>v>0?(v-24)/14:0]].forEach(s=>{
+    x.strokeStyle=s[1];x.beginPath();
+    for(let i=0;i<n;i++){const px=i/219*w,py=h-6-clamp(s[2](S.hist[i][s[0]]),0,1)*(h-12);if(i)x.lineTo(px,py);else x.moveTo(px,py);}
+    x.stroke();
+  });
+}
+function bind(){
+  buildData();
+  // abas
+  document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='t-'+b.dataset.t));
+    if(panel.classList.contains('min'))panel.classList.remove('min');
+  }));
+  $('handle').addEventListener('click',()=>panel.classList.toggle('min'));
+  // câmera
+  document.querySelectorAll('#cams button').forEach(b=>b.addEventListener('click',()=>setCam(b.dataset.c)));
+  $('bRot').addEventListener('click',()=>{S.rot=!S.rot;$('bRot').classList.toggle('on',S.rot);});
+  $('bLab').addEventListener('click',()=>{S.labels=!S.labels;$('bLab').classList.toggle('on',S.labels);});
+  $('bSnd').addEventListener('click',()=>setSound(!soundOn));
+  // partícula
+  document.querySelectorAll('#ptype button').forEach(b=>b.addEventListener('click',()=>{
+    if(S.state!=='off')return;
+    S.type=b.dataset.p;S.E=Einj();
+    document.querySelectorAll('#ptype button').forEach(x=>x.classList.toggle('on',x===b));
+    log('Partícula escolhida: '+TYPES[S.type].nome);refreshUI();
+  }));
+  // botões
+  $('bInj').addEventListener('click',startInject);
+  $('bAcc').addEventListener('click',startRamp);
+  $('bCol').addEventListener('click',startColl);
+  $('bDump').addEventListener('click',()=>dumpAll('Descarga manual do feixe'));
+  $('bAuto').addEventListener('click',()=>{S.auto=!S.auto;refreshUI();if(S.auto)autoStep();});
+  // sliders
+  const sl=(id,fn)=>$(id).addEventListener('input',e=>{fn(+e.target.value);refreshUI();});
+  sl('sTgt',v=>S.tgt=v);sl('sRf',v=>S.rf=v);sl('sN',v=>S.N=Math.round(v/2)*2);sl('sInt',v=>S.inten=v/100);sl('sFoc',v=>S.focus=v);
+  document.querySelectorAll('#tmul button').forEach(b=>b.addEventListener('click',()=>{
+    S.tmul=+b.dataset.m;document.querySelectorAll('#tmul button').forEach(x=>x.classList.toggle('on',x===b));
+  }));
+  document.querySelectorAll('#qual button').forEach(b=>b.addEventListener('click',()=>setQ(+b.dataset.q)));
+  document.querySelectorAll('#rays button').forEach(b=>b.addEventListener('click',()=>{
+    S.rays=b.dataset.r==='1';document.querySelectorAll('#rays button').forEach(x=>x.classList.toggle('on',x===b));
+  }));
+  document.querySelectorAll('#detSel button').forEach(b=>b.addEventListener('click',()=>{
+    cam.det=+b.dataset.d;document.querySelectorAll('#detSel button').forEach(x=>x.classList.toggle('on',x===b));setCam('detector');
+  }));
+  $('bForce').addEventListener('click',()=>{
+    if(ringCount()===0){alertMsg('Injete os feixes primeiro: sem partículas no anel não há colisão.','info');return;}
+    spawnEvent(cam.det);
+  });
+  window.addEventListener('resize',layout);
+  if(window.ResizeObserver)new ResizeObserver(layout).observe(panel);
+  window.addEventListener('keydown',e=>{
+    if(e.key==='1')setCam('geral');else if(e.key==='2')setCam('seguir');else if(e.key==='3')setCam('detector');
+  });
+}
+function setQ(q){
+  S.q=q;document.querySelectorAll('#qual button').forEach(b=>b.classList.toggle('on',+b.dataset.q===q));
+}
+
+/* =====================================================================
+   Laço principal
+   ===================================================================== */
+let last=0,slowT=0,hudT=0,qDown=false;
+function frame(now){
+  window.requestAnimationFrame(frame);
+  let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0.016;dt=Math.min(dt,0.05);
+  // qualidade adaptativa
+  if(dt>0.032){slowT+=dt;if(slowT>2.5&&S.q>0&&!qDown){qDown=true;setQ(S.q-1);slowT=0;}}else slowT=Math.max(0,slowT-dt*0.5);
+  update(dt);camUpdate(dt);render();
+  hudT+=dt;if(hudT>0.1){hudT=0;updateHUD();}
+}
+function init(){
+  S.E=Einj();
+  if(window.innerWidth<900||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4))S.q=1;else S.q=2;
+  bind();setQ(S.q);layout();setCam('geral');cam.goal=null;refreshUI();
+  log('Sala de controle pronta. Toque em "Sequência automática" para começar.');
+  window.__ACC={S:S,startInject:startInject,startRamp:startRamp,startColl:startColl,dumpAll:dumpAll,update:update,render:render,camUpdate:camUpdate,updateHUD:updateHUD,spawnEvent:spawnEvent,setCam:setCam,setQ:setQ,cam:cam};
+  window.requestAnimationFrame(frame);
+}
+init();
+})();
+</script>
+</body>
+</html>
